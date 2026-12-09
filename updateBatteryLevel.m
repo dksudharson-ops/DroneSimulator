@@ -1,17 +1,28 @@
 function nextLevel = updateBatteryLevel(currentLevel, drone, secondsPerStep)
-    % Flight measurements from the latest flight tick:
-    %   drone.HorizontalSpeed         grid units/s
-    %   drone.HorizontalAcceleration  grid units/s^2
-    %   drone.Altitude                m above ground
-    %   drone.VerticalSpeed           m/s, positive during a climb
-    %   drone.VerticalAcceleration    m/s^2
+% Flight measurements from the latest flight tick:
+%   drone.HorizontalSpeed         grid units/s
+%   drone.HorizontalAcceleration  grid units/s^2
+%   drone.Altitude                m above ground
+%   drone.VerticalSpeed           m/s, positive during a climb
+%   drone.VerticalAcceleration    m/s^2
 
-    % STUDENT EXERCISE: Replace the fixed rate with a function of drone state.
-    % Choose a base rate and decide how travel speed, acceleration, and
-    % climbing affect it. Remember that hovering still uses power.
-    % Keep the rate nonnegative and express it in percentage points per second.
-    % Compare battery use over the same time while landed, hovering, and climbing.
-    drainRate = 1;
+% Drain rates, in percentage points per second.
+idleRate  = 0.1;   % landed: rotors off, electronics still on
+hoverRate = 0.8;   % in the air: power needed just to stay up
+speedRate = 0.02;  % extra per grid unit/s of horizontal speed (max 28 -> +0.56)
+climbRate = 0.3;   % extra per m/s of climb (max 3 -> +0.9)
 
-    nextLevel = min(100, max(0, currentLevel - drainRate * secondsPerStep));
+if drone.Altitude <= 0
+    drainRate = idleRate;
+else
+    climbSpeed = max(0, drone.VerticalSpeed);  % descending costs no extra
+    drainRate = hoverRate ...
+        + speedRate * drone.HorizontalSpeed ...
+        + climbRate * climbSpeed;
+end
+
+% Later: add more factors here, such as wind or temperature.
+
+drainRate = max(0, drainRate);  % flying never charges the battery
+nextLevel = min(100, max(0, currentLevel - drainRate * secondsPerStep));
 end
